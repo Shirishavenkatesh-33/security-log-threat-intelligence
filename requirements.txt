@@ -1,0 +1,6 @@
+python-evtx
+pandas
+flask
+matplotlib
+requests
+psutil
