@@ -34,176 +34,11 @@ COLORS = {
 }
 
 
-# LIQUID GLASS DESIGN
-
+# Dashboard styling
 st.markdown("""
 <style>
-
-.stApp {
-    background:
-        radial-gradient(
-            ellipse at 85% 10%,
-            #29164b 0%,
-            transparent 38%
-        ),
-        radial-gradient(
-            ellipse at 10% 90%,
-            #1b1236 0%,
-            transparent 40%
-        ),
-        #080810;
-    color: #F8FAFC;
-}
-
-[data-testid="stHeader"] {
-    background: transparent;
-}
-
-[data-testid="stSidebar"] {
-    background: rgba(17, 17, 29, 0.85);
-    backdrop-filter: blur(24px);
-    border-right: 1px solid rgba(167,139,250,0.18);
-}
-
-[data-testid="stSidebar"] label {
-    color: #EDE9FE;
-}
-
-.block-container {
-    max-width: 1600px;
-    padding-top: 2rem;
-    padding-bottom: 3rem;
-    animation: appear 0.45s ease;
-}
-
-@keyframes appear {
-    from {
-        opacity: 0;
-        transform: translateY(8px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-h1, h2, h3 {
-    color: #F8FAFC;
-    letter-spacing: -0.035em;
-}
-
-p, label {
-    color: #D4D4D8;
-}
-
-.glass-header {
-    background: linear-gradient(
-        120deg,
-        rgba(139,92,246,0.18),
-        rgba(255,255,255,0.035)
-    );
-    border: 1px solid rgba(167,139,250,0.25);
-    border-radius: 24px;
-    padding: 28px;
-    margin-bottom: 25px;
-    backdrop-filter: blur(24px);
-    box-shadow: 0 15px 45px rgba(0,0,0,0.25);
-}
-
-.glass-header h1 {
-    font-size: 32px;
-    margin: 0;
-}
-
-.glass-header p {
-    color: #A1A1AA;
-    margin-top: 10px;
-}
-
-.glass-card {
-    background: linear-gradient(
-        145deg,
-        rgba(255,255,255,0.075),
-        rgba(139,92,246,0.035)
-    );
-    border: 1px solid rgba(167,139,250,0.2);
-    border-radius: 20px;
-    padding: 22px;
-    min-height: 130px;
-    backdrop-filter: blur(20px);
-    box-shadow: 0 8px 30px rgba(0,0,0,0.2);
-    transition: all 0.3s ease;
-}
-
-.glass-card:hover {
-    transform: translateY(-4px);
-    border-color: #8B5CF6;
-    box-shadow: 0 10px 35px rgba(139,92,246,0.15);
-}
-
-.metric-label {
-    font-size: 13px;
-    color: #A1A1AA;
-    letter-spacing: 0.5px;
-}
-
-.metric-value {
-    font-size: 35px;
-    font-weight: 700;
-    margin-top: 10px;
-}
-
-.metric-note {
-    font-size: 12px;
-    color: #A1A1AA;
-    margin-top: 5px;
-}
-
-.stButton > button,
-.stDownloadButton > button {
-    background: linear-gradient(
-        135deg, #7C3AED, #8B5CF6
-    );
-    color: white;
-    border: 1px solid rgba(196,181,253,0.3);
-    border-radius: 12px;
-    padding: 10px 20px;
-    transition: all 0.25s ease;
-}
-
-.stButton > button:hover,
-.stDownloadButton > button:hover {
-    background: #9333EA;
-    color: white;
-    transform: translateY(-2px);
-    box-shadow: 0 5px 22px rgba(139,92,246,0.3);
-}
-
-[data-testid="stFileUploaderDropzone"] {
-    background: rgba(139,92,246,0.06);
-    border: 1px dashed #8B5CF6;
-    border-radius: 18px;
-    padding: 25px;
-}
-
-[data-testid="stDataFrame"] {
-    border: 1px solid rgba(167,139,250,0.18);
-    border-radius: 14px;
-    overflow: hidden;
-}
-
-[data-testid="stVerticalBlockBorderWrapper"] {
-    border-radius: 20px;
-}
-
-hr {
-    border-color: rgba(167,139,250,0.15);
-}
-
-footer {
-    visibility: hidden;
-}
-
+.block-container {max-width: 1400px; padding-top: 2rem;}
+[data-testid="stSidebar"] {border-right: 1px solid #7774;}
 </style>
 """, unsafe_allow_html=True)
 
@@ -263,19 +98,9 @@ intelligence = st.session_state.intelligence
 
 # REUSABLE COMPONENTS
 
-def metric(label, value, color="#C4B5FD", note=""):
+def metric(label, value, color=None, note=""):
+    st.metric(label, value, help=note or None)
 
-    st.markdown(
-        f"""
-        <div class="glass-card">
-            <div class="metric-label">{label}</div>
-            <div class="metric-value"
-                 style="color:{color}">{value}</div>
-            <div class="metric-note">{note}</div>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
 
 def table(frame):
     if frame.empty:
@@ -347,7 +172,7 @@ def severity_table(frame):
 
         styled = frame.style.map(
             lambda value:
-                f"color: {COLORS.get(value, '#FFFFFF')};"
+                f"color: {COLORS.get(value, 'inherit')};"
                 "font-weight: bold;",
             subset=["Severity"]
         )
@@ -363,16 +188,7 @@ def severity_table(frame):
 
 
 def chart_style(fig):
-
-    fig.update_layout(
-        template="plotly_dark",
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        font_color="#EDE9FE",
-        margin=dict(l=20, r=20, t=35, b=20),
-        height=340
-    )
-
+    fig.update_layout(margin=dict(l=20, r=20, t=35, b=20), height=340)
     return fig
 
 
@@ -388,13 +204,13 @@ def severity_counts():
 
 with st.sidebar:
 
-    st.markdown("## 🛡️ CYBER WATCH")
-    st.caption("Threat Intelligence Platform")
+    st.subheader("Security Log Analysis")
+    st.caption("Threat Intelligence")
 
     st.divider()
 
     page = st.radio(
-        "WORKSPACE",
+        "Navigation",
         [
             "Overview Dashboard",
             "Log Analysis",
@@ -410,7 +226,7 @@ with st.sidebar:
 
     st.divider()
 
-    st.caption("ANALYSIS STATUS")
+    st.caption("Analysis status")
 
     if logs.empty:
         st.caption("○ Awaiting log data")
@@ -424,12 +240,7 @@ with st.sidebar:
 
 # MAIN HEADER
 
-st.markdown("""
-<div class="glass-header">
-    <h1> Security Log + Threat Intelligence</h1>
-    <p>Log Analysis & Security Investigation Platform</p>
-</div>
-""", unsafe_allow_html=True)
+st.title("Security Log + Threat Intelligence")
 
 
 # OVERVIEW DASHBOARD
@@ -541,7 +352,7 @@ if page == "Overview Dashboard":
                     activity,
                     x="Time",
                     y="Events",
-                    color_discrete_sequence=["#8B5CF6"]
+                    color_discrete_sequence=["#2563EB"]
                 )
 
                 st.plotly_chart(
@@ -761,7 +572,7 @@ elif page == "Threat Detection":
             x="Count",
             y="Threat",
             orientation="h",
-            color_discrete_sequence=["#8B5CF6"]
+            color_discrete_sequence=["#2563EB"]
         )
 
         st.plotly_chart(
@@ -1066,7 +877,7 @@ elif page == "About Project":
     st.subheader("Project Overview")
 
     st.write(
-        "Real-Time Cyber Threat Intelligence and Log Analysis "
+        "Security Log and Threat Intelligence "
         "is a cybersecurity investigation platform designed "
         "to analyse security event logs, identify suspicious "
         "activities, extract indicators and integrate "
@@ -1099,6 +910,4 @@ elif page == "About Project":
 
 st.divider()
 
-st.caption(
-    "CYBER WATCH | Cyber Threat Intelligence & Log Analysis"
-)
+st.caption("Security Log + Threat Intelligence | Final Year Project")
