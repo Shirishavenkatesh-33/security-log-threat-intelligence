@@ -1,6 +1,7 @@
 
 import os
 import hashlib
+from html import escape
 import pandas as pd
 import numpy as np
 import streamlit as st
@@ -37,8 +38,20 @@ COLORS = {
 # Dashboard styling
 st.markdown("""
 <style>
+.stApp {background: #0F172A; color: #F1F5F9;}
+[data-testid="stHeader"] {background: #0F172A;}
+[data-testid="stSidebar"] {background: #17152E; border-right: 1px solid #493675;}
 .block-container {max-width: 1400px; padding-top: 2rem;}
-[data-testid="stSidebar"] {border-right: 1px solid #7774;}
+.stApp h1, .stApp h2, .stApp h3 {color: #C4B5FD;}
+.stApp p, .stApp label, [data-testid="stCaptionContainer"] {color: #E2E8F0;}
+[data-testid="stFileUploaderDropzone"] {background: #1E293B; border: 1px dashed #8B5CF6;}
+.stButton > button, .stDownloadButton > button {background: #7C3AED; color: white; border: 1px solid #A78BFA; border-radius: 8px;}
+.stButton > button:disabled {opacity: .5;}
+[data-testid="stDataFrame"] {border: 1px solid #493675; border-radius: 8px;}
+.metric-card {background: #1E293B; border: 1px solid #493675; border-radius: 10px; padding: 16px; min-height: 100px;}
+.metric-label {color: #CBD5E1; font-size: 14px;}
+.metric-value {font-size: 30px; font-weight: 650;}
+.metric-note {color: #CBD5E1; font-size: 12px;}
 </style>
 """, unsafe_allow_html=True)
 
@@ -99,7 +112,12 @@ intelligence = st.session_state.intelligence
 # REUSABLE COMPONENTS
 
 def metric(label, value, color=None, note=""):
-    st.metric(label, value, help=note or None)
+    st.markdown(
+        f'<div class="metric-card"><div class="metric-label">{escape(str(label))}</div>'
+        f'<div class="metric-value" style="color:{color or "#C4B5FD"}">{escape(str(value))}</div>'
+        f'<div class="metric-note">{escape(str(note))}</div></div>',
+        unsafe_allow_html=True
+    )
 
 
 def table(frame):
@@ -188,7 +206,7 @@ def severity_table(frame):
 
 
 def chart_style(fig):
-    fig.update_layout(margin=dict(l=20, r=20, t=35, b=20), height=340)
+    fig.update_layout(template="plotly_dark", paper_bgcolor="#0F172A", plot_bgcolor="#0F172A", font_color="#E2E8F0", margin=dict(l=20, r=20, t=35, b=20), height=340)
     return fig
 
 
@@ -352,7 +370,7 @@ if page == "Overview Dashboard":
                     activity,
                     x="Time",
                     y="Events",
-                    color_discrete_sequence=["#2563EB"]
+                    color_discrete_sequence=["#8B5CF6"]
                 )
 
                 st.plotly_chart(
@@ -572,7 +590,7 @@ elif page == "Threat Detection":
             x="Count",
             y="Threat",
             orientation="h",
-            color_discrete_sequence=["#2563EB"]
+            color_discrete_sequence=["#8B5CF6"]
         )
 
         st.plotly_chart(
