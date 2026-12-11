@@ -1,6 +1,7 @@
-python-evtx
+streamlit
 pandas
-flask
-matplotlib
+numpy
+plotly
 requests
-psutil
+python-dotenv
+python-evtx
