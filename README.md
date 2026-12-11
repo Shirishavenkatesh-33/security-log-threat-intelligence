@@ -1,2 +1,50 @@
-# security log +threat intelligence
-A Python-based Security Log and Threat Intelligence System featuring automated log analysis, threat detection, alert generation, IOC extraction, MITRE ATT&CK mapping, AlienVault OTX and AbuseIPDB integration, interactive security dashboards, and automated report generation.
+ Security Log + Threat Intelligence
+ Project Overview
+A Python-based cybersecurity application designed to analyse Windows security logs, detect suspicious activities, extract indicators of compromise (IOCs), and integrate external threat intelligence.
+
+features 
+- Windows EVTX and CSV log analysis
+- Automated rule-based threat detection
+- Brute Force and Password Spraying detection
+- Credential Dumping and Audit Log Tampering detection
+- Severity-based alert classification
+- MITRE ATT&CK mapping
+- IOC extraction
+- AbuseIPDB and AlienVault OTX integration
+- Interactive Streamlit dashboard
+- Downloadable security reports
+- Python
+- Pandas
+- Regular Expressions
+- Streamlit
+- Plotly
+- Requests
+- Python-dotenv
+
+```bash
+pip install -r requirements.txt
+```
+
+Create a `.env` file in the project directory.
+
+```env
+ABUSEIPDB_API_KEY=your_api_key
+OTX_API_KEY=your_api_key
+```
+
+Do not share or commit actual API keys.
+```bash
+python -m streamlit run app.py
+```
+
+Log Upload → Log Parsing → Threat Detection → Alert Generation → IOC Extraction → Threat Intelligence → Dashboard and Reports
+- Currently supports Windows logs.
+- Uses predefined detection rules.
+- External intelligence lookup requires internet connectivity.
+- Detected suspicious activities require further investigation.
+- Linux log support
+- Continuous real-time monitoring
+- Machine learning-based threat detection
+- Automated security notifications
+
+This project simplifies security log analysis and supports cybersecurity investigations through automated detection and threat intelligence integration.

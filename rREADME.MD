@@ -1,9 +1,5 @@
-# Real-Time Cyber Threat Intelligence and Log Analysis
 
-## Project Overview
 This project analyses Windows security event logs, identifies suspicious activities, extracts threat indicators, and checks them against external threat intelligence sources.
-
-## Technologies Used
 - Python
 - Visual Studio Code
 - Streamlit
@@ -12,7 +8,7 @@ This project analyses Windows security event logs, identifies suspicious activit
 - AbuseIPDB API
 - Windows Event Logs
 
-## Project Modules
+
 1. Log Collection and Extraction
 2. Threat Detection
 3. Indicator Extraction
@@ -20,8 +16,6 @@ This project analyses Windows security event logs, identifies suspicious activit
 5. AbuseIPDB Integration
 6. Final Threat Report Generation
 7. Streamlit Dashboard
-
-## Project Outputs
 - extracted_logs.csv
 - threat_alerts.csv
 - indicators.csv
