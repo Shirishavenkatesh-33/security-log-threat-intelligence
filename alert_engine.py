@@ -7,7 +7,8 @@ SEVERITY_COLORS = {'Critical':'#EF4444','High':'#F97316','Medium':'#EAB308','Low
 COLUMNS = ['Alert_ID','Timestamp','Event_ID','Computer','Username','Source_IP','Threat','Severity','Reason','Recommended_Action','MITRE_ATTCK_ID','Attack_Category','Affected_Process','Attack_Description']
 
 def generate_alerts(logs, failed_login_threshold=5):
-    alerts, failed = [], {}
+    alerts = []
+    auth_events = {}
     spraying = {}
     def add(row, threat, severity, reason, action):
         mappings = {
@@ -15,6 +16,7 @@ def generate_alerts(logs, failed_login_threshold=5):
             'Possible Password Spraying': ('T1110.003', 'Credential Access', 'Repeated invalid-password failures across multiple accounts from one source.'),
             'Possible Credential Dumping': ('T1003.001' if 'LSASS memory' in reason else 'T1003', 'Credential Access', 'Possible extraction of operating system credentials.'),
             'Possible Audit Log Tampering': ('T1070.001', 'Defense Evasion', 'Windows security audit log was cleared; authorization must be verified.'),
+            'Possible Account Compromise': ('T1078', 'Defense Evasion', 'Successful authentication after repeated failures; verify whether account use was authorized.'),
             'Possible Brute Force Attack': ('T1110.001', 'Credential Access', 'Repeated authentication failures may indicate password guessing.'),
             'Possible Privilege Escalation': ('Not determined', 'Privilege Escalation', 'Suspicious execution pattern may indicate an attempt to gain privileges.'),
             'Suspicious PowerShell Execution': ('T1059.001', 'Execution', 'Suspicious PowerShell command pattern.'),
@@ -48,11 +50,19 @@ def generate_alerts(logs, failed_login_threshold=5):
         row['_affected_process'] = get('Image','NewProcessName','SourceImage','ProcessName')
         row['Username'] = row.get('Username','') or get('TargetUserName','SubjectUserName','User')
         row['Source_IP'] = row.get('Source_IP','') or get('IpAddress','SourceIp')
+        # Collect timestamped authentication events by source IP.
+        try:
+            addr = ipaddress.ip_address(str(row['Source_IP']).strip())
+            ip = str(getattr(addr, 'ipv4_mapped', None) or addr)
+        except ValueError:
+            ip = ''
+        timestamp = pd.to_datetime(row.get('Timestamp', ''), errors='coerce', utc=True)
+        invalid_kerberos = eid == '4771' and get('Status','FailureCode').strip().lower() in ('0x18','0x00000018','24')
+        if ip and pd.notna(timestamp) and (eid in ('4624','4625') or invalid_kerberos):
+            row['Source_IP'] = ip
+            auth_events.setdefault(ip, []).append((timestamp, eid == '4624', row.copy()))
         if eid == '4625':
             add(row,'Failed Login Attempt','Low','Authentication failed','Review login history')
-            key = (str(row.get('Computer','')),str(row['Username']),str(row['Source_IP']))
-            if any(v.strip() not in ('','-') for v in key[1:]):
-                failed.setdefault(key,[]).append(row.copy())
         elif eid == '4771':
             status = get('Status','FailureCode').strip().lower()
             if status in ('0x18','0x00000018','24'):
@@ -66,7 +76,6 @@ def generate_alerts(logs, failed_login_threshold=5):
                 if ip and user not in ('','-','not available'):
                     row['Source_IP'] = ip
                     spraying.setdefault((str(row.get('Computer','')).lower(),ip),[]).append((user,row.copy()))
-                    failed.setdefault((str(row.get('Computer','')),user,ip),[]).append(row.copy())
         elif eid == '4740':
             add(row,'Account Lockout','Medium','Account locked out','Review authentication history')
         elif eid == '4720':
@@ -98,9 +107,28 @@ def generate_alerts(logs, failed_login_threshold=5):
                 add(row,'Possible Credential Dumping','High','Process requested LSASS memory-read access; legitimate tools may also do this','Verify source process and authorization')
         if any(x in raw.lower() for x in ('ransomware','malware detected','trojan detected','malicious payload')):
             add(row,'Possible Malware Activity','High','Malware-related keyword present; not proof of infection','Validate original event and supporting evidence')
-    for attempts in failed.values():
-        if len(attempts) >= failed_login_threshold:
-            add(attempts[-1],'Possible Brute Force Attack','High',f'{len(attempts)} failed logins for the same host/account/IP in uploaded dataset; no time window applied','Review timestamps and source IP')
+    # Five-minute rolling window, grouped by source IP.
+    from collections import deque
+    for ip, events in auth_events.items():
+        window = deque()
+        peak = []
+        for timestamp, success, row in sorted(events, key=lambda item: item[0]):
+            while window and (timestamp - window[0][0]).total_seconds() > 300:
+                window.popleft()
+            if not success:
+                window.append((timestamp, row))
+                if len(window) > len(peak):
+                    peak = list(window)
+            else:
+                user = str(row.get('Username', '')).strip().lower()
+                host = str(row.get('Computer', '')).strip().lower()
+                matching = [r for t, r in window if t < timestamp and user not in ('', '-', 'not available') and host not in ('', '-') and str(r.get('Username','')).strip().lower() == user and str(r.get('Computer','')).strip().lower() == host]
+                if len(matching) >= failed_login_threshold:
+                    add(row, 'Possible Account Compromise', 'High', f'Successful login after {len(matching)} failures for the same account, host and IP within 5 minutes; not proof of compromise', 'Verify account owner and investigate login activity')
+                    window = deque((t,r) for t,r in window if not (str(r.get('Username','')).strip().lower() == user and str(r.get('Computer','')).strip().lower() == host))
+        if len(peak) >= failed_login_threshold:
+            severity = 'High' if len(peak) >= 2 * failed_login_threshold else 'Medium'
+            add(peak[-1][1], 'Possible Brute Force Attack', severity, f'{len(peak)} failed logins from {ip} within 5 minutes', 'Review source IP and affected accounts')
     for (_, ip), attempts in spraying.items():
         timed = []
         for user, row in attempts:

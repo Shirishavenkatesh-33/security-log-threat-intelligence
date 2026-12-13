@@ -1,6 +1,7 @@
 
 import os
 import hashlib
+import ipaddress
 from html import escape
 import pandas as pd
 import numpy as np
@@ -75,6 +76,40 @@ defaults = {
 for key, value in defaults.items():
     if key not in st.session_state:
         st.session_state[key] = value
+
+
+def apply_reputation(alerts, intelligence):
+    result = alerts.copy()
+    if result.empty:
+        return result
+    if "Base_Severity" not in result:
+        result["Base_Severity"] = result["Severity"]
+    result["Severity"] = result["Base_Severity"]
+    scores = {}
+    def canonical(value):
+        try:
+            address = ipaddress.ip_address(str(value).strip())
+            return str(getattr(address, "ipv4_mapped", None) or address)
+        except ValueError:
+            return None
+    if not intelligence.empty:
+        for _, row in intelligence.iterrows():
+            if row.get("Provider") != "AbuseIPDB" or row.get("Type") != "IP":
+                continue
+            score = pd.to_numeric(row.get("Result"), errors="coerce")
+            ip = canonical(row.get("Indicator"))
+            if ip and pd.notna(score) and 0 <= score <= 100:
+                scores[ip] = max(scores.get(ip, 0), score)
+    result["AbuseIPDB_Score"] = result["Source_IP"].map(lambda ip: scores.get(canonical(ip)))
+    ranks = {"Low": 1, "Medium": 2, "High": 3, "Critical": 4}
+    for idx, row in result.iterrows():
+        score = row["AbuseIPDB_Score"]
+        if pd.notna(score):
+            minimum = "High" if score >= 75 else "Medium" if score >= 25 else "Low"
+            if ranks[minimum] > ranks.get(row["Severity"], 0):
+                result.at[idx, "Severity"] = minimum
+    result["Priority"] = result["Severity"].map(ranks)
+    return result.sort_values("Priority", ascending=False, kind="stable").reset_index(drop=True)
 
 
 def analyse_dataset(frame, source):
@@ -526,6 +561,7 @@ elif page == "Alert Generation":
             threshold
         )
 
+        st.session_state.alerts = apply_reputation(st.session_state.alerts, st.session_state.intelligence)
         alerts = st.session_state.alerts
 
         st.success(
@@ -609,7 +645,8 @@ elif page == "Threat Detection":
 
     table(pd.DataFrame([
         ["Failed authentication", "Low"],
-        ["Repeated failed logins", "High"],
+        ["Repeated failed logins within 5 minutes", "Medium / High"],
+        ["Successful login after repeated failures", "High"],
         ["Account lockout", "Medium"],
         ["New account creation", "Medium"],
         ["Privilege escalation pattern", "High"],
@@ -751,6 +788,8 @@ elif page == "Threat Intelligence":
             )
 
         intelligence = st.session_state.intelligence
+        st.session_state.alerts = apply_reputation(st.session_state.alerts, intelligence)
+        st.success("Alert severity updated using available IP reputation scores.")
 
     st.subheader("Intelligence Results")
 
@@ -826,12 +865,18 @@ elif page == "Reports":
         "Download Intelligence Report"
     )
 
+    st.subheader("Investigation Notes")
+    notes = st.text_area("Enter investigation findings and recommended follow-up", key=f"notes_{st.session_state.dataset_revision}")
+    notes_frame = pd.DataFrame([{"Investigation_Notes": notes}]) if notes.strip() else pd.DataFrame()
+    download(notes_frame, "investigation_notes.csv", "Download Investigation Notes")
+
     final = pd.concat(
         [
             report.assign(Section="Summary"),
             alerts.assign(Section="Threat Alerts"),
             indicators.assign(Section="Indicators"),
-            intelligence.assign(Section="Intelligence")
+            intelligence.assign(Section="Intelligence"),
+            notes_frame.assign(Section="Investigation Notes")
         ],
         ignore_index=True
     ).fillna("")
@@ -865,6 +910,8 @@ elif page == "Settings":
                 logs,
                 int(threshold)
             )
+
+            st.session_state.alerts = apply_reputation(st.session_state.alerts, st.session_state.intelligence)
 
         st.success("Session settings updated.")
 

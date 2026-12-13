@@ -1,5 +1,7 @@
 ﻿
 import os
+import json
+import time
 import requests
 import pandas as pd
 import ipaddress
@@ -215,3 +217,60 @@ def run_intelligence(
         columns=columns
     )
 
+    CACHE_FILE = Path(__file__).resolve().parent / "threat_intelligence_cache.json"
+CACHE_TTL = 86400
+CACHE_FILE = Path(__file__).resolve().parent / "threat_intelligence_cache.json"
+CACHE_TTL = 86400
+
+def cached_lookup(provider, indicator, indicator_type, lookup):
+
+    try:
+        cache = json.loads(CACHE_FILE.read_text(encoding="utf-8"))
+        if not isinstance(cache, dict):
+            cache = {}
+    except (OSError, ValueError):
+        cache = {}
+
+    key = f"{provider}:{indicator_type}:{indicator}"
+    entry = cache.get(key)
+
+    if isinstance(entry, dict):
+        if time.time() - entry.get("timestamp", 0) < CACHE_TTL:
+            return entry["value"], entry["status"] + " (Cached)"
+
+    value, status = lookup()
+
+    if value is not None:
+        cache[key] = {
+            "value": value,
+            "status": status,
+            "timestamp": time.time()
+        }
+
+        try:
+            CACHE_FILE.write_text(
+                json.dumps(cache, indent=4),
+                encoding="utf-8"
+            )
+        except OSError:
+            pass
+
+    return value, status
+
+
+original_check_otx = check_otx
+original_check_abuseipdb = check_abuseipdb
+
+
+def check_otx(indicator, indicator_type):
+    return cached_lookup(
+        "OTX", indicator, indicator_type,
+        lambda: original_check_otx(indicator, indicator_type)
+    )
+
+
+def check_abuseipdb(ip):
+    return cached_lookup(
+        "AbuseIPDB", ip, "IP",
+        lambda: original_check_abuseipdb(ip)
+    )

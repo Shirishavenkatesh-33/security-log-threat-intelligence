@@ -193,3 +193,4 @@ final_threat_report*.csv
 
 .vscode/
 *.msix
+threat_intelligence_cache.json
